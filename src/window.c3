@@ -3,8 +3,8 @@ import std::hash;
 import std::collections::list;
 import std::io;
 
-const STARTING_SIZE = 2_147_483_648;
-const MINIMUM_SIZE = 16;
+const MAX_SIZE = 2_147_483_648;
+const MIN_SIZE = 2;
 
 struct Window {
 	usz size;
@@ -12,45 +12,60 @@ struct Window {
 	uint fingerprint;
 }
 
-fn list::List{Window} window(Allocator allocator, char[] data, usz size = STARTING_SIZE, int depth = 0) {
-	list::List{Window} windows;
-	windows.init(allocator);
+struct TaskData {
+	list::List{long} indexes;
+}
 
-	while (size > 16) {
-		io::printfn("Current window size: %d", size);
-		if (data.len < size) {
-			size /= 2;
+fn TaskData task(Allocator allocator, char[][] data, list::List{bool} blocked, long start_index = 0) {
+	list::List{long} indexes;
+	indexes.init(allocator);
+
+	uint looked_hash = hash::crc32::hash(data[start_index]);
+
+	foreach (i, chunk : data) {
+		if (chunk.len < MIN_SIZE) {
 			continue;
 		}
 
-		ulong offset = 0;
-
-		while (offset + size <= data.len) {
-			io::printfn("Processing window at offset %d", offset);
-			char[] current_window = data[offset : size];
-			uint fingerprint = hash::crc32::hash(current_window);
-
-			if (isOcupied(windows, offset, size)) {
-				io::printfn("Window at offset %d with size %d is already occupied. Skipping.", offset, size);
-				offset += size;
-				continue;
-			}
-
-			if (depth == 0) {
-				list::List{Window} similar = window(allocator, data, size, depth + 1);
-				foreach (w : similar) {
-					if (w.fingerprint == fingerprint && w.offset != offset) {
-						io::printfn("Found similar window at offset %d with size %d", w.offset, w.size);
-					}
-				}
-			}
-
-			Window window = {size, offset, fingerprint};
-			windows.push(window);
-			offset += size;
+		if (blocked[i]) {
+			continue;
 		}
 
-		size /= 2;
+		if (hash::crc32::hash(chunk) == looked_hash) {
+			indexes.push(i);
+		}
+	}
+
+	TaskData task_data = {
+		.indexes = indexes
+	};
+
+	return task_data;
+}
+
+fn list::List{Window} window(Allocator allocator, char[] data, usz size = MIN_SIZE, int depth = 0) {
+	list::List{Window} windows;
+	windows.init(allocator);
+
+	char[][] chunks = explode(allocator, data, size);
+
+	list::List{bool} blocked;
+	blocked.init(allocator);
+
+	foreach (i, chunk : chunks) {
+		TaskData task_data = task(allocator, chunks, blocked, i);
+
+		foreach (index : task_data.indexes) {
+			Window w = {
+				.size = chunk.len,
+				.offset = (ulong)index * size,
+				.fingerprint = hash::crc32::hash(chunk)
+			};
+			
+			windows.push(w);
+
+			blocked[index] = true;
+		}
 	}
 
 	log_windows(windows);
@@ -58,13 +73,23 @@ fn list::List{Window} window(Allocator allocator, char[] data, usz size = STARTI
 	return windows;
 }
 
-fn bool isOcupied(list::List{Window} windows, ulong offset, usz size) {
-	foreach (Window window : windows) {
-		if (offset < window.offset + window.size && offset + size > window.offset) {
-			return true;
-		}
-	}
-	return false;
+fn char[][] explode(Allocator allocator, char[] data, usz size) {
+    usz count = (data.len + size - 1) / size;
+
+    char[][] result = alloc::alloc_array(allocator, char[], (sz)count);
+
+    for (usz i = 0; i < count; i++) {
+        usz offset = i * size;
+        usz length = data.len - offset;
+
+        if (length > size) {
+            length = size;
+        }
+
+        result[i] = data[offset : length];
+    }
+
+    return result;
 }
 
 fn void log_windows(list::List{Window} windows) {
