@@ -1,0 +1,36 @@
+ENDIANESS: LE
+ALIGN: 16B
+
+HEADER:
+    MAGIC_NUMBER: `ESE` (3B)
+    VERSION_MAJOR: 0x00 (1B)
+    VERSION_MINOR: 1B
+    WINDOW_COUNT: 8B
+    RESERVED: 4B
+
+WINDOW_TABLE:
+    REPEAT (HEADER.WINDOW_COUNT) {
+        OFFSET: 8B
+        SIZE: 8B
+        FINGERPRINT: 8B
+        RESERVED: 8B
+    }
+
+FILES_TABLE:
+    FILE_COUNT: 8B
+    RESERVED: 8B
+
+    REPEAT (.FILE_COUNT) {
+        OFFSET: 8B
+        RESERVED: 8B
+    }
+
+DATA:
+    WINDOW_DATA: 
+        [DATA]
+    [ALIGN]
+    SEQUENCE_DATA: 
+        TABLE (
+            WINDOW_INDEX: 4B
+        )
+    [ALIGN]

@@ -1,6 +1,6 @@
 module ese::pack;
 import std::io;
-import ese::sw;
+import ese::window;
 
 fn int pack(Allocator allocator, String path) {
 	path::PathList? files = path::ls(mem, (path::Path) path, no_dirs: true, relative: false);
@@ -29,7 +29,7 @@ fn int pack(Allocator allocator, String path) {
 			return 1;
 		}
 
-		sw::window(allocator, content);
+		window::window(allocator, content);
 	}
 
 	return 0;

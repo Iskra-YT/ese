@@ -1,4 +1,4 @@
-module ese::sw;
+module ese::window;
 import std::hash;
 import std::collections::list;
 import std::io;
