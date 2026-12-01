@@ -111,10 +111,19 @@ fn WindowList window(Allocator allocator, char[] data, usz size = MIN_SIZE, int 
 		i++;
 	}
 
+	map::HashMap{uint, char[]} fingerprints;
+	fingerprints.init(allocator);
+
+	foreach (window : windows) {
+		char[] chunk = data[window.offset : window.size];
+		fingerprints.set(window.fingerprint, chunk);
+	}
+
 	log_windows(windows);
 
 	WindowList window_list = {
-		.windows = windows
+		.windows = windows,
+		.fingerprints = fingerprints
 	};
 
 	return window_list;

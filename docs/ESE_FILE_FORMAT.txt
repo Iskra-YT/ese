@@ -1,5 +1,6 @@
 ENDIANESS: LE
 ALIGN: 16B
+OFFSETS START: file begin
 
 HEADER:
     MAGIC_NUMBER: `ESE` (3B)
@@ -21,8 +22,11 @@ FILES_TABLE:
     RESERVED: 8B
 
     REPEAT (.FILE_COUNT) {
-        OFFSET: 8B
         RESERVED: 8B
+        OFFSET: 8B
+        FILE_NAME_SIZE: 2B
+        FILE_NAME: NB
+        [ALIGN]
     }
 
 DATA:
