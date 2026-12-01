@@ -3,7 +3,7 @@ import std::io;
 import ese::sw;
 
 fn int pack(Allocator allocator, String path) {
-	path::PathList? files = path::ls(mem, (path::Path) path, true);
+	path::PathList? files = path::ls(mem, (path::Path) path, no_dirs: true, relative: false);
 
 	if (catch err = files) {
 		io::printfn("Error: %s", err.description);
