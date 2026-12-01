@@ -1,10 +1,10 @@
 module ese::window;
 import std::hash;
 import std::collections::list;
+import std::collections::map;
 import std::io;
 
-const MAX_SIZE = 2_147_483_648;
-const MIN_SIZE = 2;
+const MIN_SIZE = 8;
 
 struct Window {
 	usz size;
@@ -43,7 +43,12 @@ fn TaskData task(Allocator allocator, char[][] data, list::List{bool} blocked, l
 	return task_data;
 }
 
-fn list::List{Window} window(Allocator allocator, char[] data, usz size = MIN_SIZE, int depth = 0) {
+struct WindowList {
+	list::List{Window} windows;
+	map::HashMap{uint, char[]} fingerprints;
+}
+
+fn WindowList window(Allocator allocator, char[] data, usz size = MIN_SIZE, int depth = 0) {
 	list::List{Window} windows;
 	windows.init(allocator);
 
@@ -51,26 +56,68 @@ fn list::List{Window} window(Allocator allocator, char[] data, usz size = MIN_SI
 
 	list::List{bool} blocked;
 	blocked.init(allocator);
+	for (usz k = 0; k < chunks.len; k++) blocked.push(false);
 
 	foreach (i, chunk : chunks) {
+		if (blocked[i]) continue;
 		TaskData task_data = task(allocator, chunks, blocked, i);
+
+		if (task_data.indexes.len() == 0) {
+			Window w = {
+				.size = chunk.len,
+				.offset = (ulong)i * size,
+				.fingerprint = hash::crc32::hash(chunk)
+			};
+			windows.push(w);
+			blocked[i] = true;
+			continue;
+		}
 
 		foreach (index : task_data.indexes) {
 			Window w = {
-				.size = chunk.len,
+				.size = chunks[index].len,
 				.offset = (ulong)index * size,
-				.fingerprint = hash::crc32::hash(chunk)
+				.fingerprint = hash::crc32::hash(chunks[index])
 			};
-			
-			windows.push(w);
 
+			windows.push(w);
 			blocked[index] = true;
 		}
 	}
 
+	for (usz i = 0; i < (usz)windows.len(); i++) {
+		for (usz j = i + 1; j < (usz)windows.len(); j++) {
+			Window wi = windows[(sz)i];
+			Window wj = windows[(sz)j];
+			if (wi.offset > wj.offset) {
+				windows[(sz)i] = wj;
+				windows[(sz)j] = wi;
+			}
+		}
+	}
+
+	for (usz i = 0; i + 1 < (usz)windows.len();) {
+		Window a = windows[(sz)i];
+		Window b = windows[(sz)(i + 1)];
+
+		if (a.fingerprint == b.fingerprint && a.offset + a.size == b.offset) {
+			a.size += b.size;
+			a.fingerprint = hash::crc32::hash(data[a.offset : a.size]);
+			windows[(sz)i] = a;
+			windows.remove_at((sz)(i + 1));
+			continue;
+		}
+
+		i++;
+	}
+
 	log_windows(windows);
 
-	return windows;
+	WindowList window_list = {
+		.windows = windows
+	};
+
+	return window_list;
 }
 
 fn char[][] explode(Allocator allocator, char[] data, usz size) {
