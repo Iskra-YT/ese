@@ -1,7 +1,8 @@
 module ese::pack;
 import std::io;
+import ese::sw;
 
-fn int pack(String path) {
+fn int pack(Allocator allocator, String path) {
 	path::PathList? files = path::ls(mem, (path::Path) path, true);
 
 	if (catch err = files) {
@@ -28,7 +29,7 @@ fn int pack(String path) {
 			return 1;
 		}
 
-		io::printfn("Content of %s:\n%s", (String)entry, (String)content);
+		sw::window(allocator, content);
 	}
 
 	return 0;

@@ -10,7 +10,7 @@ fn int main(String[] args) {
 	}
 
 	if (args[1] == "pack") {
-		return pack::pack(args[2]);
+		return pack::pack(mem, args[2]);
 	}
 
 	return 0;
